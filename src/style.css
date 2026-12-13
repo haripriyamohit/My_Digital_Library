@@ -185,3 +185,14 @@ main{max-width:1200px;margin:18px auto 0}
 .drop-box{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:40px 48px;border:2px dashed var(--lemon);border-radius:22px;background:rgba(20,18,15,.9);color:var(--ink);max-width:min(520px,92vw)}
 .drop-box strong{font:700 28px/1.1 var(--display)}
 .drop-box span{font:400 14px/1.4 var(--mono);color:var(--muted)}
+
+/* ---------- readable list of the current shelf ---------- */
+.shelf-list{margin:28px 0 8px}
+.shelf-list-title{font:500 13px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--candy);margin:0 0 12px}
+.shelf-list-items{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px 18px;max-height:420px;overflow-y:auto}
+.shelf-list-items button{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:2.6em 1fr;column-gap:8px;padding:8px 10px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.shelf-list-items button:hover,.shelf-list-items button:focus-visible{background:#171513;border-color:var(--rule)}
+.shelf-list-items button[aria-current]{background:#171513;border-color:var(--lemon)}
+.sl-no{grid-row:span 2;font:500 12px/1.6 var(--mono);color:var(--muted)}
+.sl-t{font:600 15px/1.3 var(--body);color:var(--ink)}
+.sl-a{font:italic 400 13px/1.3 var(--body);color:var(--muted)}

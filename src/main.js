@@ -36,7 +36,8 @@ async function init() {
   DATA.forEach(e => byId.set(e.id, e));
   // covers: an item with "cover": "covers/091.jpg" gets that picture in the middle of its front cover
   for (const e of DATA) if (e.cover) { const img = new Image(); img.onload = () => coverImages.set(e.id, img); img.src = e.cover; }
-  buildChips(); buildSrList(); buildPlainList(); setupSearch(); typeHeading();
+  buildChips(); buildSrList(); renderShelfList();
+  $("shelfListItems").addEventListener("click", ev => { const b = ev.target.closest("button[data-id]"); if (!b) return; $("stage").scrollIntoView({ block: "nearest", behavior: "smooth" }); goToBook(+b.dataset.id); }); buildPlainList(); setupSearch(); typeHeading();
   $("surprise").addEventListener("click", surprise);
   let ok = !qs.has("nogl");
   if (ok) { try { await start3D(); has3D = true; } catch (e) { console.error("3D failed", e); ok = false; } }
@@ -83,6 +84,19 @@ function buildChips() {
 }
 function syncChips() {
   for (const b of $("topics").children) b.setAttribute("aria-pressed", String((b.dataset.topic || null) === topic));
+  renderShelfList();
+}
+// A readable list of the books on the current shelf, beside the 3D one: click a title to open it.
+function renderShelfList() {
+  const box = $("shelfListItems"); if (!box || !DATA.length) return;
+  const items = DATA.filter(e => inTopic(e, topic)).sort((a, b) => a.id - b.id);
+  $("shelfListTitle").textContent = `${topic ? topicName(topic) : "All shelves"} · ${items.length} ${items.length === 1 ? "read" : "reads"}`;
+  box.innerHTML = items.map(e => `<li><button type="button" data-id="${e.id}"><span class="sl-no">${issue(e.id)}</span><span class="sl-t">${esc(e.title)}</span><span class="sl-a">${esc(e.author || "")}</span></button></li>`).join("");
+  markShelfList();
+}
+function markShelfList() {
+  const id = openB && openB.essay ? openB.essay.id : null;
+  for (const b of $("shelfListItems").querySelectorAll("button")) b.toggleAttribute("aria-current", +b.dataset.id === id);
 }
 
 /* ---------- screen reader list and plain fallback list ---------- */
@@ -680,6 +694,7 @@ function showTable(on) {
 function showCard(b) {
   const e = b.essay, list = visibleList();
   $("cardEyebrow").textContent = `Interesting Reads · No. ${issue(e.id)}`;
+  setTimeout(markShelfList, 0);
   $("cardTitle").textContent = e.title;
   $("cardMeta").textContent = [e.author, e.publication, e.year].filter(Boolean).join(" · ");
   $("cardDesc").textContent = e.description;
@@ -715,7 +730,7 @@ function showCard(b) {
   $("cardTitle").focus({ preventScroll: true });
   announce(`Opened ${e.title}.`);
 }
-function hideCard() { $("card").hidden = true; $("hint").style.opacity = 1; }
+function hideCard() { $("card").hidden = true; $("hint").style.opacity = 1; setTimeout(markShelfList, 0); }
 async function copyShare() {
   if (!openB) return;
   const url = shareUrl(openB.id), note = $("shareNote");
@@ -964,7 +979,7 @@ function applyExtras() {
     DATA = BASE.concat(extras.filter(e => !BASE.some(b => b.id === e.id)));
     byId = new Map(DATA.map(e => [e.id, e]));
     for (const e of extras) if (e.cover && !coverImages.has(e.id)) { const img = new Image(); img.onload = () => coverImages.set(e.id, img); img.src = e.cover; }
-    renderExtraLists();
+    renderExtraLists(); renderShelfList();
     if (has3D) await rebuildShelf();
     if (pendingArrival && byId.has(pendingArrival)) { const id = pendingArrival; pendingArrival = null; if (has3D) arrive(id); else goToBook(id); }
   });
