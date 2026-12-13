@@ -37,6 +37,7 @@
       <p class="card-desc" id="cardDesc"></p>
       <p class="card-topic" id="cardTopic"></p>
       <div class="card-actions">
+        <a class="btn btn-solid" id="cardFree" target="_blank" rel="noopener" hidden>Read free copy</a>
         <a class="btn btn-solid" id="cardRead" target="_blank" rel="noopener">Read</a>
         <button class="btn btn-solid" id="cardFile" type="button" hidden>Open file</button>
         <button class="btn" id="cardDownload" type="button" hidden>Download</button>
@@ -44,6 +45,7 @@
         <button class="btn" id="cardShare" type="button">Copy share link</button>
         <button class="btn" id="cardShelve" type="button">Shelve</button>
       </div>
+      <p class="card-free-note" id="cardFreeNote" hidden></p>
       <p class="card-more" id="cardMore" hidden></p>
       <p class="card-file-note" id="cardFileNote" hidden>The owner keeps a copy of this one on the shelf.</p>
       <div class="card-remove">
@@ -86,7 +88,7 @@
         <label for="aUrl">Link</label>
         <input id="aUrl" type="url" placeholder="https://" autocomplete="off">
         <label for="aUrlText">The article's text <span class="opt">(optional)</span></label>
-        <textarea id="aUrlText" rows="5" placeholder="Paste some or all of the article here and the title, author and topic fill themselves in. The page can't open other websites itself."></textarea>
+        <textarea id="aUrlText" rows="5" placeholder="Usually not needed: the site reads the link itself. If the article is behind a paywall, paste some of its text here so the title, author and summary come out right."></textarea>
       </div>
       <div data-pane="text" hidden>
         <label for="aText">Text</label>
@@ -153,6 +155,7 @@
   <div class="sheet-panel owner-panel" role="dialog" aria-modal="true" aria-labelledby="ownerTitle">
     <div class="sheet-head"><h2 id="ownerTitle">Owner sign-in</h2><button class="btn-text" id="ownerClose" type="button">Close</button></div>
     <form id="ownerForm">
+      <p class="hint-line" id="ownerWhy" hidden>Sign in to add what you dropped. It opens ready to save straight after.</p>
       <label for="ownerKey">Passphrase</label>
       <input id="ownerKey" type="password" autocomplete="current-password">
       <label class="check"><input id="ownerRemember" type="checkbox" checked> Remember me on this device</label>
@@ -161,6 +164,7 @@
     </form>
   </div>
 </div>
+<div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true"><div class="drop-box"><strong>Drop to add a read</strong><span>A PDF, Word or text file, or a link</span></div></div>
 <footer class="foot">Each cover shows the picture from its file when there is one, or art drawn for its topic. Links open in a new tab. <button class="btn-text owner-btn" id="ownerBtn" type="button" hidden>Owner sign-in</button></footer>
 <script type="module" src="/src/main.js"></script>
 </body>

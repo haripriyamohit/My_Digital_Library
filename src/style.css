@@ -176,3 +176,12 @@ main{max-width:1200px;margin:18px auto 0}
 .chip-new{border-color:var(--lemon);color:var(--lemon)}
 .chip-new .chip-count{display:inline-block;min-width:1.6em;margin-left:6px;padding:2px 6px;border-radius:999px;background:var(--lemon);color:#120f0b;font-size:11px;text-align:center}
 .chip-new[aria-pressed="true"] .chip-count{background:#120f0b;color:var(--lemon)}
+
+/* ---------- free copies ---------- */
+.card-free-note{margin:10px 0 0;font:400 12px/1.45 var(--mono);color:var(--muted)}
+
+/* ---------- drop a file or link to add ---------- */
+.drop-overlay{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:rgba(8,7,6,.72);backdrop-filter:blur(3px);pointer-events:none}
+.drop-box{display:flex;flex-direction:column;gap:8px;align-items:center;text-align:center;padding:40px 48px;border:2px dashed var(--lemon);border-radius:22px;background:rgba(20,18,15,.9);color:var(--ink);max-width:min(520px,92vw)}
+.drop-box strong{font:700 28px/1.1 var(--display)}
+.drop-box span{font:400 14px/1.4 var(--mono);color:var(--muted)}

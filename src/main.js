@@ -41,7 +41,7 @@ async function init() {
   let ok = !qs.has("nogl");
   if (ok) { try { await start3D(); has3D = true; } catch (e) { console.error("3D failed", e); ok = false; } }
   if (!ok) showFallback();
-  setupAdd(); setupOwner();
+  setupAdd(); setupOwner(); setupDrop();
   await initStore();
   addEventListener("hashchange", handleHash);
   handleHash();
@@ -93,7 +93,7 @@ function buildSrList() {
 }
 function buildPlainList() {
   if (!$("plainBody").children.length) $("plainBody").innerHTML = TOPICS.map(t => `<section data-topic="${esc(t)}"><h3>${esc(t)}</h3><ol>` +
-    DATA.filter(e => e.topic === t).map(e => `<li id="p-${e.id}" tabindex="-1"><a href="${esc(e.link)}" target="_blank" rel="noopener">${esc(e.title)}</a>` +
+    DATA.filter(e => e.topic === t).map(e => `<li id="p-${e.id}" tabindex="-1"><a href="${esc(e.free ? e.free.url : e.link)}" target="_blank" rel="noopener">${esc(e.title)}</a>` +
       ` <span class="m">${esc([e.author, e.publication, e.year].filter(Boolean).join(" · "))}</span><br>${esc(e.description)}</li>`).join("") +
     `</ol></section>`).join("");
 }
@@ -685,7 +685,14 @@ function showCard(b) {
   $("cardDesc").textContent = e.description;
   $("cardTopic").textContent = "Topic: " + e.topic;
   $("cardRead").href = e.link;
-  $("cardRead").setAttribute("aria-label", `Read ${e.title} (opens in a new tab)`);
+  const free = e.free && safeLink(e.free.url) && /^https?:/.test(e.free.url) ? e.free : null;
+  $("cardFree").hidden = !free;
+  if (free) { $("cardFree").href = free.url; $("cardFree").setAttribute("aria-label", `Read a free copy of ${e.title} (opens in a new tab)`); }
+  $("cardRead").textContent = free ? "Original" : "Read";
+  $("cardRead").classList.toggle("btn-solid", !free);
+  $("cardRead").setAttribute("aria-label", free ? `Original page of ${e.title}, may need a subscription (opens in a new tab)` : `Read ${e.title} (opens in a new tab)`);
+  $("cardFreeNote").hidden = !free;
+  $("cardFreeNote").textContent = free ? `Free copy: ${free.label}. The original may ask you to subscribe.` : "";
   $("cardPos").textContent = `${list.indexOf(b) + 1} / ${list.length}`;
   $("shareNote").textContent = "";
   $("cardRead").hidden = !e.link;
@@ -1251,9 +1258,9 @@ const cloudSample = { json: async (prompt, o = {}) => (await api("details", { me
 function setupOwner() {
   $("ownerBtn").addEventListener("click", () => {
     if (store.canAdd) { store.ownerKey = ""; store.canAdd = false; lsSet(OWNER_KEY_STORE, ""); syncOwner(); announce("Signed out."); return; }
-    $("ownerSheet").hidden = false; $("ownerStatus").textContent = ""; $("ownerKey").value = ""; setTimeout(() => $("ownerKey").focus(), 30);
+    pendingIncoming = null; openOwnerSheet(false);
   });
-  const close = () => { $("ownerSheet").hidden = true; $("ownerBtn").focus({ preventScroll: true }); };
+  const close = () => { $("ownerSheet").hidden = true; $("ownerWhy").hidden = true; $("ownerBtn").focus({ preventScroll: true }); };
   $("ownerClose").addEventListener("click", close);
   $("ownerSheet").addEventListener("pointerdown", e => { if (e.target === $("ownerSheet")) close(); });
   $("ownerForm").addEventListener("submit", async e => {
@@ -1264,6 +1271,7 @@ function setupOwner() {
       store.ownerKey = key; await api("owner", { method: "POST", json: { key } });
       store.canAdd = true; if ($("ownerRemember").checked) lsSet(OWNER_KEY_STORE, key);
       close(); syncOwner(); announce("Signed in. You can add, remove and open files now.");
+      if (pendingIncoming) { const p = pendingIncoming; pendingIncoming = null; deliverIncoming(p); }
       moveLocalToCloud();
     } catch (err) {
       store.ownerKey = ""; store.canAdd = false;
@@ -1428,3 +1436,73 @@ function bubble(role, text) {
   $("aiLog").appendChild(d); scrollLog(); return d;
 }
 function scrollLog() { const l = $("aiLog"); l.scrollTop = l.scrollHeight; }
+
+
+/* ---------- drop a file or a link anywhere (or paste a link) to add a read ---------- */
+let pendingIncoming = null;
+function openOwnerSheet(forDrop) {
+  $("ownerSheet").hidden = false; $("ownerStatus").textContent = ""; $("ownerKey").value = "";
+  $("ownerWhy").hidden = !forDrop;
+  setTimeout(() => $("ownerKey").focus(), 30);
+}
+const canAddHere = () => store.canAdd || (store.mode === "cloud" && !$("ownerBtn").hidden);
+function incomingFrom(dt) {
+  if (!dt) return null;
+  const file = dt.files && dt.files[0];
+  if (file) return { file };
+  const uri = (dt.getData("text/uri-list") || "").split(/\r?\n/).map(l => l.trim()).find(l => /^https?:\/\//i.test(l));
+  const plain = (dt.getData("text/plain") || dt.getData("text") || "").trim();
+  if (uri) return { url: uri };
+  if (/^https?:\/\/\S+$/i.test(plain)) return { url: plain };
+  if (plain.length >= 200) return { text: plain };
+  return null;
+}
+function handleIncoming(p) {
+  if (!p) return;
+  if (store.canAdd) { deliverIncoming(p); return; }
+  if (store.mode === "cloud" && !$("ownerBtn").hidden) { pendingIncoming = p; if (addOpen()) closeAdd(); openOwnerSheet(true); return; }
+  announce("Adding reads isn't available on this copy of the site.");
+}
+function deliverIncoming(p) {
+  if (!addOpen()) openAdd();
+  $("addStep1").hidden = false; $("addStep2").hidden = true;
+  if (p.file) {
+    setSrc("file");
+    try { const dt = new DataTransfer(); dt.items.add(p.file); $("aFile").files = dt.files; } catch (_) {}
+    $("aFileName").textContent = p.file.name;
+    if (!$("aFile").files || !$("aFile").files.length) { $("aStatus").textContent = "Choose the file once more with the button above."; return; }
+  } else if (p.url) { setSrc("link"); $("aUrl").value = p.url; $("aUrlText").value = ""; }
+  else { setSrc("text"); $("aText").value = p.text; }
+  readIt();
+}
+function setupDrop() {
+  const ov = $("dropOverlay"); let depth = 0;
+  const carries = e => { const t = [...((e.dataTransfer && e.dataTransfer.types) || [])]; return t.includes("Files") || t.includes("text/uri-list") || t.includes("text/plain"); };
+  const inField = el => el && (el.closest("input, textarea, [contenteditable]") || el.closest(".sheet"));
+  window.addEventListener("dragenter", e => {
+    if (!carries(e) || !canAddHere() || inField(e.target)) return;
+    e.preventDefault(); depth++; ov.hidden = false;
+  });
+  window.addEventListener("dragover", e => {
+    if (!carries(e) || !canAddHere() || inField(e.target)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "copy"; ov.hidden = false;
+  });
+  window.addEventListener("dragleave", e => { if (--depth <= 0 || !e.relatedTarget) { depth = 0; ov.hidden = true; } });
+  window.addEventListener("drop", e => {
+    depth = 0; ov.hidden = true;
+    if (!carries(e) || !canAddHere()) return;
+    const inSheet = e.target && e.target.closest && e.target.closest("#addSheet");
+    if (inField(e.target) && !inSheet) return;
+    e.preventDefault();
+    handleIncoming(incomingFrom(e.dataTransfer));
+  });
+  document.addEventListener("paste", e => {
+    const t = e.target;
+    if (t && t.closest && t.closest("input, textarea, [contenteditable], .sheet")) return;
+    if (!canAddHere()) return;
+    const f = e.clipboardData && e.clipboardData.files && e.clipboardData.files[0];
+    const text = (e.clipboardData && e.clipboardData.getData("text") || "").trim();
+    if (f) { e.preventDefault(); handleIncoming({ file: f }); }
+    else if (/^https?:\/\/\S+$/i.test(text)) { e.preventDefault(); handleIncoming({ url: text }); }
+  });
+}

@@ -136,7 +136,7 @@ async function storeParts(env, entry, form) {
   if (typeof t === "string" && t.trim()) {
     await env.SHELF.put("text:" + entry.id, t.slice(0, 400000));
     entry.hasText = true;
-    await env.SHELF.delete("sum:" + entry.id);
+    await env.SHELF.delete("sum2:" + entry.id);
   }
 }
 
@@ -155,7 +155,7 @@ async function patchRead(request, env, id) {
 async function removeRead(env, id) {
   const list = await index(env);
   await saveIndex(env, list.filter(e => e.id !== id));
-  await Promise.all(["file:", "cover:", "text:", "sum:", "page:"].map(p => env.SHELF.delete(p + id)));
+  await Promise.all(["file:", "cover:", "text:", "sum2:", "page2:"].map(p => env.SHELF.delete(p + id)));
   return json({ ok: true });
 }
 
@@ -234,13 +234,14 @@ async function material(request, env, id) {
   if (own) { text = own; from = "uploaded"; }
   else {
     // the main link first, then any extra links on the entry, until one can be read
-    const links = [e.link].concat((e.more || []).map(m => m.url)).filter(u => u && /^https?:\/\//i.test(u));
+    // a known free copy first (an open-access version or an Internet Archive copy), then the main link, then extra links
+    const links = [e.free && e.free.url, e.link].concat((e.more || []).map(m => m.url)).filter(u => u && /^https?:\/\//i.test(u));
     if (links.length) {
-      const cached = await env.SHELF.get("page:" + id, "json");
+      const cached = await env.SHELF.get("page2:" + id, "json");
       if (cached) text = cached.text || "";
       else {
         for (const u of links) { const r = await pageText(u); if (r.text) { text = r.text; break; } }
-        await env.SHELF.put("page:" + id, JSON.stringify({ text }), { expirationTtl: 60 * 60 * 24 * (text ? 30 : 2) });
+        await env.SHELF.put("page2:" + id, JSON.stringify({ text }), { expirationTtl: 60 * 60 * 24 * (text ? 30 : 2) });
       }
       from = text ? "page" : "page_unavailable";
     }
@@ -265,7 +266,7 @@ async function runAI(env, messages, opts = {}) {
 const textOf = r => (r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content))) || "";
 
 async function summary(request, env, id) {
-  const cached = await env.SHELF.get("sum:" + id, "json");
+  const cached = await env.SHELF.get("sum2:" + id, "json");
   if (cached && !new URL(request.url).searchParams.has("fresh")) return json({ ok: true, ...cached, cached: true });
   if (!aiOf(env)) return json({ ok: false, error: "no_ai", message: "AI isn't connected yet." }, 503);
   const m = await material(request, env, id);
@@ -279,7 +280,7 @@ async function summary(request, env, id) {
   const user = `${header(m.e)}\n\n${sourceNote(m)}\n\n${m.text ? "Article text:\n" + m.text : ""}`;
   const r = await runAI(env, [{ role: "system", content: sys }, { role: "user", content: user }], { max_tokens: 450 });
   const out = { summary: textOf(r).trim(), from: m.from };
-  if (out.summary) await env.SHELF.put("sum:" + id, JSON.stringify(out), { expirationTtl: m.from === "page_unavailable" ? 60 * 60 * 24 * 2 : 60 * 60 * 24 * 90 });
+  if (out.summary) await env.SHELF.put("sum2:" + id, JSON.stringify(out), { expirationTtl: m.from === "page_unavailable" ? 60 * 60 * 24 * 2 : 60 * 60 * 24 * 90 });
   return json({ ok: true, ...out });
 }
 
